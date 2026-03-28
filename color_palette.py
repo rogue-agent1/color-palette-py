@@ -1,54 +1,40 @@
 #!/usr/bin/env python3
-"""color_palette - Generate color palettes (complementary, analogous, triadic, shades)."""
-import sys, colorsys
+"""Color palette generator with harmonies and CSS output."""
+import sys, colorsys, json
 
-def hex_to_rgb(h):
+def hex_to_hsl(h):
     h = h.lstrip('#')
-    return tuple(int(h[i:i+2], 16) for i in (0,2,4))
+    r,g,b = int(h[0:2],16)/255, int(h[2:4],16)/255, int(h[4:6],16)/255
+    hu,l,s = colorsys.rgb_to_hls(r,g,b)
+    return hu*360, s*100, l*100
 
-def rgb_to_hex(r, g, b):
-    return f"#{int(r):02x}{int(g):02x}{int(b):02x}"
+def hsl_to_hex(h,s,l):
+    r,g,b = colorsys.hls_to_rgb(h/360, l/100, s/100)
+    return f'#{int(r*255):02x}{int(g*255):02x}{int(b*255):02x}'
 
-def rgb_to_hsl(r, g, b):
-    return colorsys.rgb_to_hls(r/255, g/255, b/255)
+def complementary(h,s,l): return [hsl_to_hex(h,s,l), hsl_to_hex((h+180)%360,s,l)]
+def triadic(h,s,l): return [hsl_to_hex((h+i*120)%360,s,l) for i in range(3)]
+def analogous(h,s,l): return [hsl_to_hex((h+i*30)%360,s,l) for i in range(-2,3)]
+def split_comp(h,s,l): return [hsl_to_hex(h,s,l), hsl_to_hex((h+150)%360,s,l), hsl_to_hex((h+210)%360,s,l)]
+def shades(h,s,l,n=5): return [hsl_to_hex(h,s,max(5,l-i*(l/(n-1)))) for i in range(n)]
+def tints(h,s,l,n=5): return [hsl_to_hex(h,s,min(95,l+i*((100-l)/(n-1)))) for i in range(n)]
 
-def hsl_to_rgb(h, l, s):
-    r, g, b = colorsys.hls_to_rgb(h, l, s)
-    return int(r*255), int(g*255), int(b*255)
+HARMONIES = {'comp':complementary,'triadic':triadic,'analogous':analogous,'split':split_comp}
 
-def complementary(h, l, s):
-    return [((h + 0.5) % 1.0, l, s)]
+def preview(colors):
+    for c in colors:
+        r,g,b = int(c[1:3],16),int(c[3:5],16),int(c[5:7],16)
+        print(f"  \033[48;2;{r};{g};{b}m    \033[0m {c}")
 
-def analogous(h, l, s):
-    return [((h + d) % 1.0, l, s) for d in (-0.083, 0.083, -0.167, 0.167)]
-
-def triadic(h, l, s):
-    return [((h + d) % 1.0, l, s) for d in (0.333, 0.667)]
-
-def shades(h, l, s, n=5):
-    return [(h, l * (i / n), s) for i in range(1, n + 1)]
-
-def preview(hex_color):
-    r, g, b = hex_to_rgb(hex_color)
-    return f"\033[48;2;{r};{g};{b}m    \033[0m {hex_color}"
-
-def main():
-    args = sys.argv[1:]
-    if not args or '-h' in args:
-        print("Usage: color_palette.py <HEX> [complementary|analogous|triadic|shades]"); return
-    color = args[0]
-    mode = args[1] if len(args) > 1 else 'all'
-    r, g, b = hex_to_rgb(color)
-    h, l, s = rgb_to_hsl(r, g, b)
-    print(f"Base: {preview(color)}")
-    palettes = {'complementary': complementary, 'analogous': analogous, 'triadic': triadic, 'shades': shades}
-    if mode == 'all': targets = palettes
-    else: targets = {mode: palettes[mode]}
-    for name, fn in targets.items():
-        colors = fn(h, l, s)
-        print(f"\n{name.title()}:")
-        for ch, cl, cs in colors:
-            cr, cg, cb = hsl_to_rgb(ch, cl, cs)
-            print(f"  {preview(rgb_to_hex(cr, cg, cb))}")
-
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    if len(sys.argv) < 2: print(f"Usage: color_palette.py <#hex> [{'|'.join(HARMONIES)}|shades|tints]"); sys.exit(1)
+    color = sys.argv[1]
+    mode = sys.argv[2] if len(sys.argv) > 2 else 'analogous'
+    h,s,l = hex_to_hsl(color)
+    if mode in HARMONIES: colors = HARMONIES[mode](h,s,l)
+    elif mode == 'shades': colors = shades(h,s,l)
+    elif mode == 'tints': colors = tints(h,s,l)
+    else: colors = analogous(h,s,l)
+    print(f"Base: {color} ({mode})\n")
+    preview(colors)
+    print(f"\nCSS: {', '.join(colors)}")

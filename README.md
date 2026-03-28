@@ -1,7 +1,8 @@
 # color-palette
-Generate color palettes: complementary, analogous, triadic, shades. Zero dependencies.
+Color palette generator with harmonies. Zero dependencies.
 ## Usage
-```
-python3 color_palette.py "#3498db"
-python3 color_palette.py "#e74c3c" triadic
+```bash
+python3 color_palette.py "#ff6600" analogous
+python3 color_palette.py "#3498db" triadic
+python3 color_palette.py "#e74c3c" shades
 ```
